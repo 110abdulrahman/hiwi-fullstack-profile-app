@@ -107,13 +107,6 @@ To tear down the cluster: `kind delete cluster --name profile-cluster`.
 - **No database, no auth, no microservices split.** The task is one small REST endpoint plus a static frontend — adding any of these would be unrelated complexity, not a requirement.
 - **`kind load docker-image` instead of a registry pull secret.** For a cluster that only ever runs locally, loading the already-built image directly avoids setting up `imagePullSecrets` for a private ghcr.io package, which only matters once the cluster isn't on the same machine as the image.
 
-## Problems encountered and how they were solved
-
-- **Maven wasn't installed** on the dev machine initially (`mvn: command not found`). Installed via `sudo apt install maven`.
-- **`kind` wasn't installed either** — the binary had to be downloaded and placed in `/usr/local/bin` separately from `kubectl`, which was installed first.
-- **Private registry image inside `kind`:** the image on `ghcr.io` is private, and `kind`'s nodes have no credentials to pull a private image, which would otherwise cause `ImagePullBackOff`. Solved by using `kind load docker-image ...` to hand the already-built image directly to the cluster's node, skipping the pull entirely — a reasonable shortcut for a cluster that only ever runs locally on the same machine as the image.
-- **`NodePort` unreachable from the browser at first:** by default, a `kind` cluster's NodePort is only exposed inside the node's own container network, not on the host. Fixed by adding `extraPortMappings` (host `30080` → node `30080`) to `kind-config.yaml` when creating the cluster, rather than discovering this after deployment.
-- **`ImagePullBackOff` after adding the health-probe/Secret update:** `kind load docker-image profile-app:1.1 --name profile-cluster` loaded the image under the plain tag `profile-app:1.1`, but the Deployment requests `ghcr.io/110abdulrahman/profile-app:1.1` — a different name to containerd even though it's the same image. Re-running `kind load` with the full `ghcr.io/...` tag fixed the name, but the Pod that had already failed to pull didn't retry on its own — `kubectl rollout restart deployment/profile-app` was needed to make the Deployment recreate the Pod against the now-correctly-tagged image.
 
 ## Optional extras implemented
 
